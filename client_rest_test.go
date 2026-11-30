@@ -73,12 +73,12 @@ func TestClientDo_LogsNeverContainSecrets(t *testing.T) {
 	defer log.SetOutput(os.Stderr)
 	f := newFake(t)
 	c := f.client(t)
-	payload := `{"data":[{"profile":"p","user_pass":[{"user_name":"u","password":"S3cretValue!"}]}]}`
+	payload := `{"data":[{"profile":"p","user_pass":[{"user_name":"u","password":"lab-password-1"}]}]}`
 	_, err := c.Post("/crosswork/inventory/v1/credentials", payload)
 	require.NoError(t, err)
 	out := buf.String()
 	assert.Contains(t, out, `"password":"****"`, "payloads are logged with secret members masked")
-	assert.NotContains(t, out, "S3cretValue!")
+	assert.NotContains(t, out, "lab-password-1")
 	assert.NotContains(t, out, "Bearer", "the Authorization header is never logged")
 	assert.NotContains(t, out, "pw", "the login password is never logged")
 
