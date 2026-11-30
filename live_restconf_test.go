@@ -39,7 +39,7 @@ func TestLiveClientYangPatch_NSOProxy(t *testing.T) {
 		return "/tailf-ncs:devices/authgroups/group=" + name
 	}
 	value := func(name string) Body {
-		return Body{}.SetRaw("tailf-ncs:group", `[{"name":"`+name+`","default-map":{"remote-name":"cw","remote-password":"Cw-Live-1!"}}]`)
+		return Body{}.SetRaw("tailf-ncs:group", `[{"name":"`+name+`","default-map":{"remote-name":"cw","remote-password":"cwtest-password"}}]`)
 	}
 	remove := func(names ...string) {
 		var edits []YangPatchEdit

@@ -54,7 +54,7 @@ func TestLiveClientPost_CredentialProfileCycle(t *testing.T) {
 		base    = "/crosswork/inventory/v1/credentials"
 		profile = "cwtest-live"
 	)
-	create := Body{}.SetRaw("data", `[{"profile":"`+profile+`","user_pass":[{"user_name":"cw","password":"Cw-Live-1!","type":"ROBOT_USERPASS_SSH"}]}]`).Str
+	create := Body{}.SetRaw("data", `[{"profile":"`+profile+`","user_pass":[{"user_name":"cw","password":"cwtest-password","type":"ROBOT_USERPASS_SSH"}]}]`).Str
 	del := Body{}.SetRaw("data", `[{"profile":"`+profile+`"}]`).Str
 	filter := Body{}.SetRaw("filter", `{"profile":"`+profile+`"}`).Str
 	// always clean up, whatever happens below; a failed delete of a missing profile is expected here
