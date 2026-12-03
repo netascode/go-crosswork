@@ -58,6 +58,35 @@ body := crosswork.Body{}.
 client.Post("/crosswork/inventory/v1/credentials", body.Str, crosswork.NoLogPayload)
 ```
 
+## Testing
+
+The unit tests need nothing but Go:
+
+```shell
+go test -race -v -cover ./...
+```
+
+The live tests talk to a real Crosswork and are skipped unless `CW_URL`, `CW_USERNAME` and `CW_PASSWORD` are set. Copy [.env.sample](.env.sample) to `.env`, fill in the values and load them into the shell:
+
+```shell
+cp .env.sample .env
+set -a; source .env; set +a
+```
+
+Run all tests, unit and live:
+
+```shell
+go test -race -v -cover ./...
+```
+
+Run only the live tests:
+
+```shell
+go test -race -v -run TestLive ./...
+```
+
+The live tests that change the cluster also need `CW_WRITE=1`. They create objects named `cwtest-` and remove them again.
+
 ## Documentation
 
 See the [documentation](https://godoc.org/github.com/netascode/go-crosswork) for more details.
