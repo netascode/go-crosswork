@@ -50,27 +50,43 @@ func retryCase(t *testing.T, method, path string, wantCalls int, mods ...func(*R
 	}
 }
 
+// TestClientGet_RetriedOn503 retries a GET after a 503.
 func TestClientGet_RetriedOn503(t *testing.T) { retryCase(t, http.MethodGet, apiPath, 2) }
+
+// TestClientPut_RetriedOn503 retries a PUT after a 503.
 func TestClientPut_RetriedOn503(t *testing.T) { retryCase(t, http.MethodPut, credentialsPath, 2) }
+
+// TestClientPost_ReadOnlyQueryRetriedOn503 retries a POST that only reads (a query) after a 503.
 func TestClientPost_ReadOnlyQueryRetriedOn503(t *testing.T) {
 	retryCase(t, http.MethodPost, "/crosswork/inventory/v1/nodes/query", 2)
 }
+
+// TestClientPost_ReadOnlyModRetriedOn503 retries a POST that only reads (a modification request marked read only) after a 503.
 func TestClientPost_ReadOnlyModRetriedOn503(t *testing.T) {
 	retryCase(t, http.MethodPost, "/crosswork/nbi/x/restconf/operations/m:read", 2, ReadOnly)
 }
+
+// TestClientPost_RetryNonIdempotentRetriedOn503 retries a POST marked for retry after a 503.
 func TestClientPost_RetryNonIdempotentRetriedOn503(t *testing.T) {
 	retryCase(t, http.MethodPost, credentialsPath, 2, RetryNonIdempotent)
 }
+
+// TestClientPost_CreateNotRetriedOn503 does not retry a POST that creates after a 503.
 func TestClientPost_CreateNotRetriedOn503(t *testing.T) {
 	retryCase(t, http.MethodPost, credentialsPath, 1)
 }
+
+// TestClientPatch_NotRetriedOn503 does not retry a PATCH after a 503.
 func TestClientPatch_NotRetriedOn503(t *testing.T) {
 	retryCase(t, http.MethodPatch, "/crosswork/inventory/v1/nodes", 1)
 }
+
+// TestClientDelete_NotRetriedOn503 does not retry a DELETE after a 503.
 func TestClientDelete_NotRetriedOn503(t *testing.T) {
 	retryCase(t, http.MethodDelete, credentialsPath, 1)
 }
 
+// TestClientDo_NATS500NotRetried does not retry a 500 that comes from NATS.
 func TestClientDo_NATS500NotRetried(t *testing.T) {
 	f := newFake(t)
 	f.api = status(500, `{"error":"NATS request failed"}`)
@@ -82,6 +98,7 @@ func TestClientDo_NATS500NotRetried(t *testing.T) {
 	assert.Contains(t, err.Error(), "no such route", "the message says what the 500 means")
 }
 
+// TestClientDo_Other500NotRetried does not retry any other 500.
 func TestClientDo_Other500NotRetried(t *testing.T) {
 	for name, body := range map[string]string{
 		"static resource": `{"code":500,"errorMessage":"No static resource v1/nodes."}`,
@@ -97,6 +114,7 @@ func TestClientDo_Other500NotRetried(t *testing.T) {
 	}
 }
 
+// TestClientRetryOnErrorCodes retries the status codes that the client was given.
 func TestClientRetryOnErrorCodes(t *testing.T) {
 	f := newFake(t)
 	f.api = failOnce(http.StatusConflict)
@@ -106,6 +124,7 @@ func TestClientRetryOnErrorCodes(t *testing.T) {
 	assert.Equal(t, 2, f.callCount(apiPath))
 }
 
+// TestClientDo_429WaitsOnce waits for the time of the Retry-After header after a 429, once.
 func TestClientDo_429WaitsOnce(t *testing.T) {
 	f := newFake(t)
 	f.api = func(w http.ResponseWriter, r *http.Request, n int) {
@@ -126,6 +145,7 @@ func TestClientDo_429WaitsOnce(t *testing.T) {
 	assert.Equal(t, 2, f.callCount(apiPath))
 }
 
+// TestClientDo_CancelStopsBackoff stops waiting between retries when the context is cancelled.
 func TestClientDo_CancelStopsBackoff(t *testing.T) {
 	f := newFake(t)
 	f.api = status(503, "")
@@ -147,6 +167,7 @@ func TestClientDo_CancelStopsBackoff(t *testing.T) {
 	assert.Less(t, time.Since(start), 3*time.Second)
 }
 
+// TestClientDo_PerRequestTimeout stops a call at the timeout of that request.
 func TestClientDo_PerRequestTimeout(t *testing.T) {
 	f := newFake(t)
 	f.api = func(w http.ResponseWriter, r *http.Request, n int) { time.Sleep(2500 * time.Millisecond) }
@@ -157,6 +178,7 @@ func TestClientDo_PerRequestTimeout(t *testing.T) {
 	assert.Less(t, time.Since(start), 2200*time.Millisecond)
 }
 
+// TestClientDo_RedirectsNotFollowed returns a redirect as an error instead of following it.
 func TestClientDo_RedirectsNotFollowed(t *testing.T) {
 	f := newFake(t)
 	f.deadStatus = http.StatusFound // the gateway redirects to a login page on another host
@@ -169,6 +191,7 @@ func TestClientDo_RedirectsNotFollowed(t *testing.T) {
 	assert.Equal(t, 0, logins, "a pre-provisioned token never logs in")
 }
 
+// TestClientDo_UseMutexSerialisesWrites runs writes one at a time with UseMutex and in parallel without it.
 func TestClientDo_UseMutexSerialisesWrites(t *testing.T) {
 	run := func(mods ...func(*Req)) int32 {
 		f := newFake(t)
@@ -195,6 +218,7 @@ func TestClientDo_UseMutexSerialisesWrites(t *testing.T) {
 	assert.Greater(t, run(), int32(1), "writes run in parallel by default")
 }
 
+// TestIsPreSend tells an error before the request was sent from one after it.
 func TestIsPreSend(t *testing.T) {
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
 	addr := ln.Addr().String()
@@ -205,6 +229,7 @@ func TestIsPreSend(t *testing.T) {
 	assert.False(t, isPreSend(context.DeadlineExceeded))
 }
 
+// TestRetryAfter reads the Retry-After header as seconds or as a date.
 func TestRetryAfter(t *testing.T) {
 	h := func(v string) http.Header { return http.Header{"Retry-After": {v}} }
 	assert.Equal(t, time.Duration(0), retryAfter(http.Header{}))

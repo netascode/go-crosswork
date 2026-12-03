@@ -19,6 +19,7 @@ const (
 	nsoLocks = "/crosswork/proxy/nso/restconf/data/ietf-netconf-monitoring:netconf-state/datastores/datastore"
 )
 
+// TestClientYangPatch_Request sends a YANG patch with the right content type and body.
 func TestClientYangPatch_Request(t *testing.T) {
 	f := newFake(t)
 	f.api = func(w http.ResponseWriter, r *http.Request, n int) {
@@ -50,6 +51,7 @@ func TestClientYangPatch_Request(t *testing.T) {
 	assert.False(t, p.Get("edit.1.value").Exists(), "a remove edit carries no value")
 }
 
+// TestClientYangPatch_FailureIsAPIError returns a failed YANG patch as an APIError.
 func TestClientYangPatch_FailureIsAPIError(t *testing.T) {
 	f := newFake(t)
 	f.api = func(w http.ResponseWriter, r *http.Request, n int) {
@@ -66,6 +68,7 @@ func TestClientYangPatch_FailureIsAPIError(t *testing.T) {
 	assert.Equal(t, 1, f.callCount(nsoData), "a failed patch is not retried")
 }
 
+// TestNsoLocked recognises a locked candidate datastore in an NSO answer.
 func TestNsoLocked(t *testing.T) {
 	for file, want := range map[string]bool{
 		"datastore_unlocked.json":       false,
@@ -103,6 +106,7 @@ func nsoFake(t *testing.T, rejectBody string, rejects, locked int32) (*fakeCW, *
 	return f, &polls
 }
 
+// TestClientNSORetry_WaitsForLockThenRetries waits and retries a write that NSO refused because of a lock.
 func TestClientNSORetry_WaitsForLockThenRetries(t *testing.T) {
 	for _, file := range []string{"nso_lock_denied.json", "nso_in_use.json"} {
 		t.Run(file, func(t *testing.T) {
@@ -118,6 +122,7 @@ func TestClientNSORetry_WaitsForLockThenRetries(t *testing.T) {
 	}
 }
 
+// TestClientNSORetry_AppliesToEveryWriteMethod retries a locked write for every write method.
 func TestClientNSORetry_AppliesToEveryWriteMethod(t *testing.T) {
 	for _, m := range []string{"POST", "PATCH", "DELETE"} {
 		f, _ := nsoFake(t, fixture(t, "nso_lock_denied.json"), 1, 0)
@@ -128,6 +133,7 @@ func TestClientNSORetry_AppliesToEveryWriteMethod(t *testing.T) {
 	}
 }
 
+// TestClientNSORetry_OffByDefault does not retry a locked write unless the option is on.
 func TestClientNSORetry_OffByDefault(t *testing.T) {
 	f, polls := nsoFake(t, fixture(t, "nso_lock_denied.json"), 1, 1)
 	c := f.client(t)
@@ -138,6 +144,7 @@ func TestClientNSORetry_OffByDefault(t *testing.T) {
 	assert.Equal(t, int32(0), atomic.LoadInt32(polls))
 }
 
+// TestClientNSORetry_IgnoresMessageTextAndOtherPaths retries only the lock answer on NSO paths, whatever the message says.
 func TestClientNSORetry_IgnoresMessageTextAndOtherPaths(t *testing.T) {
 	// lock wording in the message, but a different error-tag: not retried
 	f, _ := nsoFake(t, fixture(t, "nso_text_only_lock.json"), 1, 0)
@@ -162,6 +169,7 @@ func TestClientNSORetry_IgnoresMessageTextAndOtherPaths(t *testing.T) {
 	assert.Equal(t, 1, f.callCount(nsoData+"/x"))
 }
 
+// TestClientNSORetry_BoundedAndStopsOnCancel stops retrying a locked write at its limit or when the context is cancelled.
 func TestClientNSORetry_BoundedAndStopsOnCancel(t *testing.T) {
 	// the lock never frees and NSO keeps refusing: bounded by MaxRetries and the lock timeout
 	f, _ := nsoFake(t, fixture(t, "nso_lock_denied.json"), 99, 999)
@@ -214,6 +222,7 @@ func planAPI(t *testing.T, writeStatus int, plans ...string) (func(http.Response
 	}, &reads
 }
 
+// TestPlanWait_PutWaitsForReady waits until the plan is ready after a PUT.
 func TestPlanWait_PutWaitsForReady(t *testing.T) {
 	f := newFake(t)
 	api, reads := planAPI(t, 204, "nso_plan_removing.json", "nso_plan_removing.json", "nso_plan_ready.json")
@@ -225,6 +234,7 @@ func TestPlanWait_PutWaitsForReady(t *testing.T) {
 	assert.Equal(t, "nonconfig", f.last().Query[len("content="):], "the plan is read with content=nonconfig")
 }
 
+// TestPlanWait_DeleteWaitsForGone waits until the plan is gone after a DELETE.
 func TestPlanWait_DeleteWaitsForGone(t *testing.T) {
 	f := newFake(t)
 	api, reads := planAPI(t, 204, "nso_plan_removing.json", "nso_plan_removing.json", "404")
@@ -235,6 +245,7 @@ func TestPlanWait_DeleteWaitsForGone(t *testing.T) {
 	assert.EqualValues(t, 3, atomic.LoadInt32(reads), "a delete waits for the plan to answer 404, a ready plan does not end it")
 }
 
+// TestPlanWait_DeleteDoesNotStopOnReady does not stop a DELETE wait when the plan is still ready.
 func TestPlanWait_DeleteDoesNotStopOnReady(t *testing.T) {
 	f := newFake(t)
 	api, reads := planAPI(t, 204, "nso_plan_ready.json", "404")
@@ -245,6 +256,7 @@ func TestPlanWait_DeleteDoesNotStopOnReady(t *testing.T) {
 	assert.EqualValues(t, 2, atomic.LoadInt32(reads))
 }
 
+// TestPlanWait_FailedPlanIsPlanError returns a failed plan as a PlanError.
 func TestPlanWait_FailedPlanIsPlanError(t *testing.T) {
 	f := newFake(t)
 	api, _ := planAPI(t, 204, "nso_plan_failed.json")
@@ -267,6 +279,7 @@ func TestPlanWait_FailedPlanIsPlanError(t *testing.T) {
 	assert.Contains(t, pe.Raw, "TSDN-SR-301")
 }
 
+// TestPlanWait_Timeout gives up with a timeout when the plan does not finish.
 func TestPlanWait_Timeout(t *testing.T) {
 	f := newFake(t)
 	api, reads := planAPI(t, 204, "nso_plan_removing.json")
@@ -282,6 +295,7 @@ func TestPlanWait_Timeout(t *testing.T) {
 	assert.Less(t, time.Since(start), 3*time.Second)
 }
 
+// TestPlanWait_ClientDefaultMaxWaitTime uses the default maximum wait of the client when the request sets none.
 func TestPlanWait_ClientDefaultMaxWaitTime(t *testing.T) {
 	f := newFake(t)
 	api, _ := planAPI(t, 204, "nso_plan_removing.json")
@@ -295,6 +309,7 @@ func TestPlanWait_ClientDefaultMaxWaitTime(t *testing.T) {
 	assert.Equal(t, time.Second, d.PlanPollInterval)
 }
 
+// TestPlanWait_NoWaitAndNoPlanPath does not wait when the call asks for none or has no plan path.
 func TestPlanWait_NoWaitAndNoPlanPath(t *testing.T) {
 	f := newFake(t)
 	api, reads := planAPI(t, 204, "nso_plan_removing.json")
@@ -307,6 +322,7 @@ func TestPlanWait_NoWaitAndNoPlanPath(t *testing.T) {
 	assert.EqualValues(t, 0, atomic.LoadInt32(reads), "NoWait and a missing PlanPath do not read the plan")
 }
 
+// TestPlanWait_FailedWriteDoesNotWait does not wait after a write that failed.
 func TestPlanWait_FailedWriteDoesNotWait(t *testing.T) {
 	f := newFake(t)
 	var reads int32
@@ -323,6 +339,7 @@ func TestPlanWait_FailedWriteDoesNotWait(t *testing.T) {
 	assert.EqualValues(t, 0, atomic.LoadInt32(&reads))
 }
 
+// TestPlanWait_ObjectWithoutPlanIsNotAnError does not fail for an object that has no plan.
 func TestPlanWait_ObjectWithoutPlanIsNotAnError(t *testing.T) {
 	f := newFake(t)
 	api, reads := planAPI(t, 201, "404")
@@ -333,6 +350,7 @@ func TestPlanWait_ObjectWithoutPlanIsNotAnError(t *testing.T) {
 	assert.EqualValues(t, 1, atomic.LoadInt32(reads))
 }
 
+// TestPlanWait_WaitForPlanWithoutAWrite waits for a plan without a write when asked to.
 func TestPlanWait_WaitForPlanWithoutAWrite(t *testing.T) {
 	f := newFake(t)
 	api, _ := planAPI(t, 204, "nso_plan_removing.json", "nso_plan_ready.json")
@@ -341,6 +359,7 @@ func TestPlanWait_WaitForPlanWithoutAWrite(t *testing.T) {
 	require.NoError(t, c.WaitForPlan(odnPlan, false, 5))
 }
 
+// TestParsePlan_Shapes parses the shapes of plans that NSO returns.
 func TestParsePlan_Shapes(t *testing.T) {
 	for file, want := range map[string]struct{ failed, ready bool }{
 		"nso_plan_ready.json":    {false, true},
@@ -389,6 +408,7 @@ func TestNSOWriteErrors(t *testing.T) {
 	assert.True(t, strings.Contains(fixture(t, "nso_device_error_500.json"), `\r\n`), "the device text keeps its line breaks")
 }
 
+// TestNSOWriteTimeout gives NSO writes a default timeout of 120 seconds and gives reads and other paths none.
 func TestNSOWriteTimeout(t *testing.T) {
 	get := func(method, path string) Req {
 		c, _ := NewClient("https://x", "u", "p")
@@ -401,6 +421,7 @@ func TestNSOWriteTimeout(t *testing.T) {
 	assert.Equal(t, time.Duration(0), defaultTimeout(get("PUT", "/crosswork/inventory/v1/nodes")))
 }
 
+// TestRequestTimeoutMayExceedClientTimeout lets the timeout of a request be longer than the timeout of the client.
 func TestRequestTimeoutMayExceedClientTimeout(t *testing.T) {
 	f := newFake(t)
 	f.api = func(w http.ResponseWriter, r *http.Request, n int) {

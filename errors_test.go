@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestAPIErrorError formats the message of an APIError.
 func TestAPIErrorError(t *testing.T) {
 	err := &APIError{StatusCode: 404, Message: "uri keypath not found"}
 	assert.Equal(t, "HTTP Request failed: StatusCode 404: uri keypath not found", err.Error())
@@ -18,6 +19,7 @@ func TestAPIErrorError(t *testing.T) {
 	assert.Contains(t, err.Error(), "StatusCode 404")
 }
 
+// TestIsNotFound recognises a not found error by status, RESTCONF tag or Crosswork code, and not by text.
 func TestIsNotFound(t *testing.T) {
 	assert.True(t, IsNotFound(&APIError{StatusCode: 404}))
 	assert.True(t, IsNotFound(&APIError{StatusCode: 409, RestconfErrors: []RestconfError{{Tag: "data-missing"}}}))
@@ -29,6 +31,7 @@ func TestIsNotFound(t *testing.T) {
 	assert.False(t, IsNotFound(nil))
 }
 
+// TestIsConflict recognises a conflict by status, and not an "already exists" failure inside a 200.
 func TestIsConflict(t *testing.T) {
 	assert.True(t, IsConflict(&APIError{StatusCode: 409, RestconfErrors: []RestconfError{{Tag: "data-exists"}}}))
 	assert.True(t, IsConflict(&APIError{StatusCode: 409}))
@@ -36,12 +39,14 @@ func TestIsConflict(t *testing.T) {
 	assert.False(t, IsConflict(&APIError{StatusCode: 200, Message: "The new credential profile x already exists"}))
 }
 
+// TestIsUnauthorized recognises 401 and 403, also inside a wrapped error.
 func TestIsUnauthorized(t *testing.T) {
 	assert.True(t, IsUnauthorized(fmt.Errorf("read failed: %w", &APIError{StatusCode: 403})))
 	assert.True(t, IsUnauthorized(&APIError{StatusCode: 401}))
 	assert.False(t, IsUnauthorized(&APIError{StatusCode: 404}))
 }
 
+// TestIsSessionLimit recognises the session limit answer of the login, and no other 503.
 func TestIsSessionLimit(t *testing.T) {
 	login := &APIError{StatusCode: 503, URL: "https://cw.example" + ticketPath, Message: "Per user session limit reached"}
 	assert.True(t, IsSessionLimit(login))
@@ -52,18 +57,21 @@ func TestIsSessionLimit(t *testing.T) {
 	assert.False(t, IsSessionLimit(nil))
 }
 
+// TestStatusCode returns the status of an APIError, also wrapped, and 0 for other errors.
 func TestStatusCode(t *testing.T) {
 	assert.Equal(t, 403, StatusCode(fmt.Errorf("read failed: %w", &APIError{StatusCode: 403})))
 	assert.Equal(t, 0, StatusCode(nil))
 	assert.Equal(t, 0, StatusCode(errors.New("x")))
 }
 
+// TestCodeFromMessage reads the code in square brackets at the start of a message.
 func TestCodeFromMessage(t *testing.T) {
 	assert.Equal(t, "ErrMissingProfileName", codeFromMessage("[ErrMissingProfileName]:  The credential profile name is missing."))
 	assert.Equal(t, "", codeFromMessage("The new credential profile x already exists"))
 	assert.Equal(t, "", codeFromMessage("see [ErrFoo] in the middle"))
 }
 
+// TestEntryErrorsOverHTTP turns the failed entries of a 207 answer into an error.
 func TestEntryErrorsOverHTTP(t *testing.T) {
 	serve := func(body string) *fakeCW {
 		f := newFake(t)
@@ -101,6 +109,7 @@ func TestEntryErrorsOverHTTP(t *testing.T) {
 	assert.Equal(t, "Template deleted", res.Get("0.message").String())
 }
 
+// TestDataGatewayManagerErrors turns the failure messages of the data gateway manager into an error.
 func TestDataGatewayManagerErrors(t *testing.T) {
 	for name, want := range map[string]string{
 		"dg_pool_error.json":         "does not match the number of virtual IPs",
@@ -122,6 +131,7 @@ func TestDataGatewayManagerErrors(t *testing.T) {
 	}
 }
 
+// TestParseError parses the error bodies of Crosswork into the APIError fields.
 func TestParseError(t *testing.T) {
 	tests := []struct {
 		file     string

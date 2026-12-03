@@ -37,6 +37,7 @@ func liveClient(t *testing.T) Client {
 	return c
 }
 
+// TestLiveClientGet_UserInfo reads the user info on a cluster.
 func TestLiveClientGet_UserInfo(t *testing.T) {
 	c := liveClient(t)
 	res, err := c.Get("/crosswork/sso/v2/userInfo")
@@ -45,6 +46,7 @@ func TestLiveClientGet_UserInfo(t *testing.T) {
 	t.Logf("logged in as %s (role %s)", res.Get("user").String(), res.Get("role").String())
 }
 
+// TestLiveClientPost_CredentialProfileCycle creates, reads and deletes a credential profile on a cluster (set CW_WRITE=1).
 func TestLiveClientPost_CredentialProfileCycle(t *testing.T) {
 	c := liveClient(t)
 	if os.Getenv("CW_WRITE") != "1" {

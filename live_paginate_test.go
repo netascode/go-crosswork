@@ -27,6 +27,7 @@ func ids(items []Res, path string) []string {
 // Read-only. Each test walks a real list in small pages and the result must be the same set
 // of items as one big call (the order can differ between a limited and an unlimited call).
 
+// TestLiveClientPaginate_CursorNodes reads the nodes with the cursor pager in small pages and checks that they match one large read.
 func TestLiveClientPaginate_CursorNodes(t *testing.T) {
 	c := liveClient(t)
 	const path = "/crosswork/inventory/v1/nodes/query"
@@ -38,6 +39,7 @@ func TestLiveClientPaginate_CursorNodes(t *testing.T) {
 	t.Logf("%d nodes", len(paged))
 }
 
+// TestLiveClientPaginate_TokenCollectionJobs reads the collection jobs with the token pager in small pages and checks that they match one large read.
 func TestLiveClientPaginate_TokenCollectionJobs(t *testing.T) {
 	c := liveClient(t)
 	const path = "/crosswork/collection/v1/collectionjob/summary/query"
@@ -49,6 +51,7 @@ func TestLiveClientPaginate_TokenCollectionJobs(t *testing.T) {
 	t.Logf("%d collection jobs", len(paged))
 }
 
+// TestLiveClientPaginate_PageNumberInventoryDevices reads the inventory devices of the performance service with the page number pager in small pages and checks that they match one large read.
 func TestLiveClientPaginate_PageNumberInventoryDevices(t *testing.T) {
 	c := liveClient(t)
 	// page is 1-based here (page=0 is a 500), the answer is {"data":[...],"total_count":N}
@@ -64,6 +67,7 @@ func TestLiveClientPaginate_PageNumberInventoryDevices(t *testing.T) {
 	t.Logf("%d inventory devices in pages of 10", len(paged))
 }
 
+// TestLiveClientPaginate_TokenNestedApplications reads the applications with the token pager and nested options in small pages and checks that they match one large read.
 func TestLiveClientPaginate_TokenNestedApplications(t *testing.T) {
 	c := liveClient(t)
 	const path = "/crosswork/platform/v2/capp/applicationsummary/query"
@@ -75,6 +79,7 @@ func TestLiveClientPaginate_TokenNestedApplications(t *testing.T) {
 	t.Logf("%d applications in pages of 3", len(paged))
 }
 
+// TestLiveClientPaginate_OffsetSRPolicies reads the SR policies with the offset pager in small pages and checks that they match one large read.
 func TestLiveClientPaginate_OffsetSRPolicies(t *testing.T) {
 	c := liveClient(t)
 	const path = "/crosswork/nbi/topology/v3/restconf/data/cisco-crosswork-segment-routing-policy:sr-policies"
@@ -87,6 +92,7 @@ func TestLiveClientPaginate_OffsetSRPolicies(t *testing.T) {
 	t.Logf("%d SR policies", len(paged))
 }
 
+// TestLiveClientPaginate_HeaderServices reads the services with the header pager in small pages and checks that they match one large read.
 func TestLiveClientPaginate_HeaderServices(t *testing.T) {
 	c := liveClient(t)
 	const path = "/crosswork/nbi/cat-inventory/v1/restconf/operations/cat-inventory-rpc:get-all-services"

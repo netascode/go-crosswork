@@ -67,6 +67,7 @@ func dlmServer(all []map[string]any) func(http.ResponseWriter, *http.Request, in
 	}
 }
 
+// TestClientPaginate_PagingPostsAreRetried retries the POST of a page.
 func TestClientPaginate_PagingPostsAreRetried(t *testing.T) {
 	f := newFake(t)
 	inner := dlmServer(mkItems(5))
@@ -125,6 +126,7 @@ func collectionServer(all []map[string]any, nested bool) func(http.ResponseWrite
 	}
 }
 
+// TestClientPaginate_ServerIgnoringParametersIsReadOnce reads once when the server ignores the paging parameters.
 func TestClientPaginate_ServerIgnoringParametersIsReadOnce(t *testing.T) {
 	// some lists ignore the paging parameters and return everything whatever the page
 	f := newFake(t)
@@ -136,6 +138,7 @@ func TestClientPaginate_ServerIgnoringParametersIsReadOnce(t *testing.T) {
 	assert.Equal(t, 2, f.callCount("/crosswork/performance/v1/policies"))
 }
 
+// TestClientPaginate_ReturnsItemsSoFarOnError returns the items read so far together with the error.
 func TestClientPaginate_ReturnsItemsSoFarOnError(t *testing.T) {
 	f := newFake(t)
 	f.api = func(w http.ResponseWriter, r *http.Request, n int) {
@@ -153,6 +156,7 @@ func TestClientPaginate_ReturnsItemsSoFarOnError(t *testing.T) {
 	assert.Len(t, items, 20, "two good pages were fetched before the failure")
 }
 
+// TestClientPaginate_StopsEndlessPager stops a pager that never ends.
 func TestClientPaginate_StopsEndlessPager(t *testing.T) {
 	old := maxPages
 	maxPages = 4
@@ -169,6 +173,7 @@ func TestClientPaginate_StopsEndlessPager(t *testing.T) {
 	assert.Len(t, items, 4)
 }
 
+// TestClientPaginate_HonoursContext stops when the context is cancelled.
 func TestClientPaginate_HonoursContext(t *testing.T) {
 	f := newFake(t)
 	f.api = func(w http.ResponseWriter, r *http.Request, n int) {
@@ -205,6 +210,7 @@ func listServer(all []map[string]any, offsetParam, limitParam string, wrap func(
 	}
 }
 
+// TestClientPaginate_OffsetPager reads all items with the offset pager.
 func TestClientPaginate_OffsetPager(t *testing.T) {
 	for _, total := range []int{44, 40, 5, 0} {
 		f := newFake(t)
@@ -226,6 +232,7 @@ func TestClientPaginate_OffsetPager(t *testing.T) {
 	assert.Len(t, items, 12, "parameter names are configurable; an array response needs no ItemsPath")
 }
 
+// TestClientPaginate_HeaderPager reads all items with the header pager.
 func TestClientPaginate_HeaderPager(t *testing.T) {
 	const hdr = "cat-inventory-rpc:input.cat-inventory-rpc:get-all-services-request.collection-header"
 	for _, total := range []int{36, 7, 0} {
@@ -254,6 +261,7 @@ func TestClientPaginate_HeaderPager(t *testing.T) {
 	}
 }
 
+// TestClientPaginate_PageNumberPager reads all items with the page number pager.
 func TestClientPaginate_PageNumberPager(t *testing.T) {
 	for _, first := range []int{0, 1} {
 		f := newFake(t)
@@ -284,6 +292,7 @@ func (e *endless) Next(prev *PageResult) (PageRequest, bool) {
 	return PageRequest{Method: http.MethodGet, Path: "/crosswork/x"}, true
 }
 
+// TestClientPaginate_CursorPager reads all items with the cursor pager.
 func TestClientPaginate_CursorPager(t *testing.T) {
 	for _, total := range []int{25, 20, 3, 0} {
 		t.Run(fmt.Sprintf("%d items", total), func(t *testing.T) {
@@ -303,6 +312,7 @@ func TestClientPaginate_CursorPager(t *testing.T) {
 	}
 }
 
+// TestClientPaginate_CursorPagerRequests sends the requests that the cursor pager needs.
 func TestClientPaginate_CursorPagerRequests(t *testing.T) {
 	f := newFake(t)
 	f.api = dlmServer(mkItems(25))
@@ -324,6 +334,7 @@ func TestClientPaginate_CursorPagerRequests(t *testing.T) {
 	assert.Equal(t, int64(10), bodies[2].Get("limit").Int())
 }
 
+// TestClientPaginate_TokenPager reads all items with the token pager.
 func TestClientPaginate_TokenPager(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -346,6 +357,7 @@ func TestClientPaginate_TokenPager(t *testing.T) {
 	}
 }
 
+// TestClientPaginate_TokenPagerEndMarkerAfterFirstPage ends the token pager when the end marker comes after the first page.
 func TestClientPaginate_TokenPagerEndMarkerAfterFirstPage(t *testing.T) {
 	// the same REJECTED, empty, null-options body on the FIRST page is a real failure
 	f := newFake(t)
@@ -393,6 +405,7 @@ func bodyPageServer(all []map[string]any, first int) func(http.ResponseWriter, *
 	}
 }
 
+// TestBodyPager builds the body of the next page for a body pager.
 func TestBodyPager(t *testing.T) {
 	for _, first := range []int{0, 1} {
 		for _, total := range []int{25, 20, 3, 0} {
@@ -427,6 +440,7 @@ func filterDataPageServer(all []map[string]any) func(http.ResponseWriter, *http.
 	}
 }
 
+// TestFilterDataPager reads all items with the filter data pager.
 func TestFilterDataPager(t *testing.T) {
 	const path = "/crosswork/inventory/v1/nodes/query"
 	for _, total := range []int{25, 20, 3, 0} {
@@ -449,6 +463,7 @@ func TestFilterDataPager(t *testing.T) {
 	}
 }
 
+// TestFilterDataPager_DefaultsAndRecordedBody applies the defaults of the filter data pager and records the body it sent.
 func TestFilterDataPager_DefaultsAndRecordedBody(t *testing.T) {
 	f := newFake(t)
 	f.api = func(w http.ResponseWriter, r *http.Request, n int) {

@@ -27,6 +27,7 @@ func TestStatusErrorCode(t *testing.T) {
 	assert.Equal(t, "", statusErrorCode(gjson.Parse(fixture(t, "lone_error.json"))))
 }
 
+// TestResultFailure finds a failure that a 200 answer carries.
 func TestResultFailure(t *testing.T) {
 	failures := map[string]string{
 		"dlm_job_failed.json":                "already exists",
@@ -91,6 +92,7 @@ func TestResultFailure(t *testing.T) {
 	}
 }
 
+// TestResultFailure_NeedsTypedMembers looks for a failure only in members of the right type.
 func TestResultFailure_NeedsTypedMembers(t *testing.T) {
 	for name, body := range map[string]string{
 		"state without job_id":      `{"state":"JOB_FAILED"}`,
@@ -111,12 +113,14 @@ func TestResultFailure_NeedsTypedMembers(t *testing.T) {
 	}
 }
 
+// TestResultFailure_JobMessage reads the failure message of a job.
 func TestResultFailure_JobMessage(t *testing.T) {
 	msg, ok := resultFailure(gjson.Parse(`{"job_id":"a","state":"JOB_REJECTED"}`))
 	assert.True(t, ok)
 	assert.Equal(t, "job JOB_REJECTED", msg, "a failed job with no text still reports its state")
 }
 
+// TestClientDo_FailureInside200 returns a failure inside a 200 answer as an error.
 func TestClientDo_FailureInside200(t *testing.T) {
 	f := newFake(t)
 	f.api = body(t, "dlm_job_failed.json")
@@ -133,6 +137,7 @@ func TestClientDo_FailureInside200(t *testing.T) {
 	assert.Equal(t, 1, f.callCount("/crosswork/inventory/v1/credentials"), "a failed write is not retried")
 }
 
+// TestClientDo_HealthyBodiesPass does not fail for bodies that are healthy.
 func TestClientDo_HealthyBodiesPass(t *testing.T) {
 	for _, name := range []string{"operstatesummary.json", "dlm_job_completed.json", "nodes_query_with_errors.json", "scalar_zero.json", "devicepackage_not_found.json"} {
 		f := newFake(t)
@@ -144,6 +149,7 @@ func TestClientDo_HealthyBodiesPass(t *testing.T) {
 	}
 }
 
+// TestClientDo_ResultCheckOverrides lets a request replace or switch off the check of the result.
 func TestClientDo_ResultCheckOverrides(t *testing.T) {
 	f := newFake(t)
 	f.api = body(t, "dlm_job_failed.json")
@@ -161,6 +167,7 @@ func TestClientDo_ResultCheckOverrides(t *testing.T) {
 	assert.Contains(t, err.Error(), "custom: JOB_FAILED")
 }
 
+// TestEntryFailure builds the failure message from the failed entries of a body and lists their statuses.
 func TestEntryFailure(t *testing.T) {
 	msg, ok := resultFailure(gjson.Parse(fixture(t, "cwms_entries_failed.json")))
 	assert.True(t, ok)

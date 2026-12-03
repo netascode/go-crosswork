@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestLiveClientGet_ActiveTopology reads the topology on a RESTCONF path and checks that the library picks the YANG data content type.
 func TestLiveClientGet_ActiveTopology(t *testing.T) {
 	c := liveClient(t)
 	// a RESTCONF path: the library selects application/yang-data+json from the path
@@ -17,6 +18,7 @@ func TestLiveClientGet_ActiveTopology(t *testing.T) {
 	t.Logf("topology answered with %d bytes", len(res.Raw))
 }
 
+// TestLiveClientGet_NSOProxyNotFound checks that a missing NSO key is a not found error with the RESTCONF error code.
 func TestLiveClientGet_NSOProxyNotFound(t *testing.T) {
 	c := liveClient(t)
 	_, err := c.Get("/crosswork/proxy/nso/restconf/data/tailf-ncs:devices/authgroups/group=cwtest-missing")

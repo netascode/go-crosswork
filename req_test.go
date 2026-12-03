@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestBodySet sets values in a body.
 func TestBodySet(t *testing.T) {
 	b := Body{}.
 		Set("name", "r1").
@@ -21,16 +22,19 @@ func TestBodySet(t *testing.T) {
 	assert.JSONEq(t, `{"name":"r1","port":22,"enabled":true,"tags":["a","b"],"nested":{"key":"v"}}`, b.Str)
 }
 
+// TestBodyRes reads the body as a Res.
 func TestBodyRes(t *testing.T) {
 	assert.Equal(t, int64(22), Body{}.Set("port", 22).Res().Get("port").Int())
 }
 
+// TestBodyDelete deletes values from a body.
 func TestBodyDelete(t *testing.T) {
 	b := Body{}.Set("name", "r1").Set("nested.key", "v")
 	assert.JSONEq(t, `{"name":"r1"}`, b.Delete("nested").Str)
 	assert.JSONEq(t, `{}`, Body{Str: `{"x":1}`}.Delete("x").Str)
 }
 
+// TestClientNewReq_Mods applies the modifiers to a request.
 func TestClientNewReq_Mods(t *testing.T) {
 	c, _ := NewClient("https://h:30603", "u", "p")
 	req := c.NewReq("POST", "/crosswork/x", nil, Timeout(7), UseMutex, NoLogPayload, ReadOnly, RetryNonIdempotent, NoResultCheck)
@@ -43,11 +47,13 @@ func TestClientNewReq_Mods(t *testing.T) {
 	assert.Equal(t, "https://h:30603/crosswork/x", req.HttpReq.URL.String())
 }
 
+// TestClientNewReq_LogsPayloadByDefault logs the payload of a request unless NoLogPayload is set.
 func TestClientNewReq_LogsPayloadByDefault(t *testing.T) {
 	c, _ := NewClient("https://h:30603", "u", "p")
 	assert.True(t, c.NewReq("GET", "/crosswork/x", nil).LogPayload, "payloads are logged unless NoLogPayload is set")
 }
 
+// TestQuery sends the query parameters of a request.
 func TestQuery(t *testing.T) {
 	f := newFake(t)
 	c := f.client(t)
@@ -56,6 +62,7 @@ func TestQuery(t *testing.T) {
 	assert.Equal(t, "content=config&depth=1", f.last().Query)
 }
 
+// TestMatchPath reduces a request path to the Crosswork API path: repeated slashes are collapsed and a gateway prefix is dropped.
 func TestMatchPath(t *testing.T) {
 	for in, want := range map[string]string{
 		"/crosswork/inventory/v1/nodes":                "/crosswork/inventory/v1/nodes",
@@ -69,6 +76,7 @@ func TestMatchPath(t *testing.T) {
 	}
 }
 
+// TestIsRestconf recognises a RESTCONF path.
 func TestIsRestconf(t *testing.T) {
 	yes := []string{
 		"/crosswork/nbi/topology/v3/restconf/data/ietf-network:networks",
@@ -93,6 +101,7 @@ func TestIsRestconf(t *testing.T) {
 	}
 }
 
+// TestReadOnlyPost recognises a POST that only reads.
 func TestReadOnlyPost(t *testing.T) {
 	for _, p := range []string{"/crosswork/inventory/v1/nodes/query", "/crosswork/inventory/v1/nodes/querybrief", "/crosswork/inventory/v1/credentials/query/", "/crosswork/ztp/v1/query/count"} {
 		assert.True(t, readOnlyPost(p), p)
@@ -102,6 +111,7 @@ func TestReadOnlyPost(t *testing.T) {
 	}
 }
 
+// TestCanRetryAmbiguous decides by method, path and options whether a call may be repeated after an unclear answer.
 func TestCanRetryAmbiguous(t *testing.T) {
 	mk := func(method, path string, mods ...func(*Req)) Req {
 		c := Client{Url: "https://h"}
@@ -117,6 +127,7 @@ func TestCanRetryAmbiguous(t *testing.T) {
 	assert.False(t, canRetryAmbiguous(mk("DELETE", "/crosswork/a")))
 }
 
+// TestIsAuthFailure recognises the answers that mean the token is dead.
 func TestIsAuthFailure(t *testing.T) {
 	login := http.Header{"Location": {"https://cnc.example.com:30603/crosswork/sso/login?client_name=swagger.json"}}
 	other := http.Header{"Location": {"https://elsewhere.example.com/somewhere"}}
@@ -130,6 +141,7 @@ func TestIsAuthFailure(t *testing.T) {
 	assert.False(t, isAuthFailure(500, nil))
 }
 
+// TestClientDo_DefaultHeadersFollowPath sets the content type by the kind of path, JSON or YANG data JSON.
 func TestClientDo_DefaultHeadersFollowPath(t *testing.T) {
 	f := newFake(t)
 	c := f.client(t)
@@ -158,6 +170,7 @@ func TestClientDo_DefaultHeadersFollowPath(t *testing.T) {
 	assert.Equal(t, "go-crosswork netascode", f.last().Header.Get("User-Agent"))
 }
 
+// TestRestartsLogin recognises the paths of the remote authentication and SSO services, whose writes restart the login service.
 func TestRestartsLogin(t *testing.T) {
 	for path, want := range map[string]bool{
 		"/crosswork/authconfig/v1/remote/tacacs":                true,

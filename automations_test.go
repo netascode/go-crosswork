@@ -17,6 +17,7 @@ import (
 
 // The bodies in testdata/cwms_job*.json are Golden Configuration job results.
 
+// TestParseApplyMessages parses the apply messages of a job, as JSON or as plain text.
 func TestParseApplyMessages(t *testing.T) {
 	got := ParseApplyMessages(`[{"template":"t1","status":"failed","message":"Failed to apply"},{"template":"t2","status":"failed","message":"x"}]`)
 	assert.Equal(t, []ApplyMessage{{"t1", "failed", "Failed to apply"}, {"t2", "failed", "x"}}, got)
@@ -55,6 +56,7 @@ func mopServer(t *testing.T, states []string, resources string, details map[stri
 	}, &polls
 }
 
+// TestWaitMopJob polls a job until it ends and returns its status.
 func TestWaitMopJob(t *testing.T) {
 	f := newFake(t)
 	api, polls := mopServer(t, []string{"Pending", "Running", "Running", "Success"}, "{}", nil)
@@ -81,6 +83,7 @@ func TestWaitMopJob(t *testing.T) {
 	assert.NotErrorIs(t, err, ErrMopJobWait)
 }
 
+// TestMopJobOutcome reports a failed device even when the job itself ended in success.
 func TestMopJobOutcome(t *testing.T) {
 	// A job that ended Success while one device failed: the job status hides it, the outcome does not.
 	resources := fixture(t, "cwms_job_resources.json")
@@ -124,6 +127,7 @@ func TestMopJobOutcome(t *testing.T) {
 	assert.Equal(t, MopFailed, out.Failures[0].Result)
 }
 
+// TestMopJobResourcesPaged reads all pages of the resources of a job.
 func TestMopJobResourcesPaged(t *testing.T) {
 	var all []map[string]any
 	for i := 0; i < 130; i++ {
@@ -146,4 +150,47 @@ func TestMopJobResourcesPaged(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, got, 130)
 	assert.Equal(t, "129", got[129].ID)
+}
+
+// WaitForMopJob reads the job id from `key` and holds the lock until the job has finished.
+func TestWaitForMopJob(t *testing.T) {
+	f := newFake(t)
+	mop, polls := mopServer(t, []string{"Pending", "Running", "Success"}, "{}", nil)
+	f.api = func(w http.ResponseWriter, r *http.Request, n int) {
+		if r.Method == http.MethodPost {
+			fmt.Fprint(w, `{"key":"70"}`)
+			return
+		}
+		mop(w, r, n)
+	}
+	c := f.client(t)
+	res, err := c.Post(apiPath, `{}`, UseMutexKey("gc"), c.WaitForMopJob(time.Millisecond, 5*time.Second))
+	require.NoError(t, err)
+	assert.Equal(t, "70", res.Get("key").String())
+	assert.Equal(t, int32(3), atomic.LoadInt32(polls), "polled until the job was finished")
+
+	// a job that is still running at the timeout
+	f = newFake(t)
+	mop, _ = mopServer(t, []string{"Running"}, "{}", nil)
+	f.api = func(w http.ResponseWriter, r *http.Request, n int) {
+		if r.Method == http.MethodPost {
+			fmt.Fprint(w, `{"key":"70"}`)
+			return
+		}
+		mop(w, r, n)
+	}
+	c = f.client(t)
+	res, err = c.Post(apiPath, `{}`, c.WaitForMopJob(5*time.Millisecond, 40*time.Millisecond))
+	var we *WaitError
+	require.ErrorAs(t, err, &we)
+	assert.ErrorIs(t, err, ErrMopJobWait)
+	assert.Equal(t, "70", res.Get("key").String())
+
+	// an answer without a job id
+	f = newFake(t)
+	f.api = status(200, `{"ok":true}`)
+	c = f.client(t)
+	_, err = c.Post(apiPath, `{}`, c.WaitForMopJob(time.Millisecond, time.Second))
+	require.ErrorAs(t, err, &we)
+	assert.Contains(t, err.Error(), "no job id")
 }
