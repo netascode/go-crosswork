@@ -30,26 +30,46 @@ func verbCase(t *testing.T, method, body string, call func(c *Client) (Res, erro
 	assert.Equal(t, body, got.Body)
 }
 
+// TestClientGet sends a GET to the path.
 func TestClientGet(t *testing.T) {
 	verbCase(t, "GET", "", func(c *Client) (Res, error) { return c.Get(apiPath) })
 }
+
+// TestClientPost sends a POST with the body.
 func TestClientPost(t *testing.T) {
 	verbCase(t, "POST", `{"a":1}`, func(c *Client) (Res, error) { return c.Post(apiPath, `{"a":1}`) })
 }
+
+// TestClientPut sends a PUT with the body.
 func TestClientPut(t *testing.T) {
 	verbCase(t, "PUT", `{"a":2}`, func(c *Client) (Res, error) { return c.Put(apiPath, `{"a":2}`) })
 }
+
+// TestClientPatch sends a PATCH with the body.
 func TestClientPatch(t *testing.T) {
 	verbCase(t, "PATCH", `{"a":3}`, func(c *Client) (Res, error) { return c.Patch(apiPath, `{"a":3}`) })
 }
+
+// TestClientDelete sends a DELETE with no body.
 func TestClientDelete(t *testing.T) {
 	verbCase(t, "DELETE", "", func(c *Client) (Res, error) { return c.Delete(apiPath) })
 }
+
+// TestClientDeleteBody sends a DELETE with a JSON body and its content type.
 func TestClientDeleteBody(t *testing.T) {
 	b := `{"data":[{"profile":"x"}]}`
-	verbCase(t, "DELETE", b, func(c *Client) (Res, error) { return c.DeleteBody(apiPath, b) })
+	f := newFake(t)
+	c := f.client(t)
+	_, err := c.DeleteBody(apiPath, b)
+	require.NoError(t, err)
+	got := f.last()
+	assert.Equal(t, "DELETE", got.Method)
+	assert.Equal(t, apiPath, got.Path)
+	assert.Equal(t, b, got.Body)
+	assert.Equal(t, "application/json; charset=UTF-8", got.Header.Get("Content-Type"))
 }
 
+// TestClientDo_RestconfErrorsParsed parses the RESTCONF errors of a failed call into the APIError.
 func TestClientDo_RestconfErrorsParsed(t *testing.T) {
 	f := newFake(t)
 	f.api = func(w http.ResponseWriter, r *http.Request, n int) {
@@ -67,18 +87,19 @@ func TestClientDo_RestconfErrorsParsed(t *testing.T) {
 	assert.True(t, res.Get(`ietf-restconf:errors.error.0.error-message`).Exists() || res.Raw != "", "Res keeps the body")
 }
 
+// TestClientDo_LogsNeverContainSecrets keeps passwords and tokens out of the log.
 func TestClientDo_LogsNeverContainSecrets(t *testing.T) {
 	var buf bytes.Buffer
 	log.SetOutput(&buf)
 	defer log.SetOutput(os.Stderr)
 	f := newFake(t)
 	c := f.client(t)
-	payload := `{"data":[{"profile":"p","user_pass":[{"user_name":"u","password":"lab-password-1"}]}]}`
+	payload := `{"data":[{"profile":"p","user_pass":[{"user_name":"u","password":"secret-password-1"}]}]}`
 	_, err := c.Post("/crosswork/inventory/v1/credentials", payload)
 	require.NoError(t, err)
 	out := buf.String()
 	assert.Contains(t, out, `"password":"****"`, "payloads are logged with secret members masked")
-	assert.NotContains(t, out, "lab-password-1")
+	assert.NotContains(t, out, "secret-password-1")
 	assert.NotContains(t, out, "Bearer", "the Authorization header is never logged")
 	assert.NotContains(t, out, "pw", "the login password is never logged")
 
@@ -88,6 +109,7 @@ func TestClientDo_LogsNeverContainSecrets(t *testing.T) {
 	assert.NotContains(t, buf.String(), "user_pass", "NoLogPayload logs the request line only")
 }
 
+// TestClientNewReq_BuildErrorIsReturned returns the error when the request cannot be built.
 func TestClientNewReq_BuildErrorIsReturned(t *testing.T) {
 	c, err := NewClient("https://host", "u", "p")
 	require.NoError(t, err)

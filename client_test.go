@@ -3,6 +3,7 @@ package crosswork
 import (
 	"crypto/x509"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestNewClient sets the defaults and trims the trailing slash of the URL.
 func TestNewClient(t *testing.T) {
 	c, err := NewClient("https://cnc.example.com:30603/", "admin", "pw")
 	require.NoError(t, err)
@@ -24,6 +26,27 @@ func TestNewClient(t *testing.T) {
 	assert.Nil(t, c.HttpClient.Jar, "no cookie jar: every call carries only the bearer token")
 }
 
+// swappedTransport is a RoundTripper that is not an *http.Transport, like the one a mocking library installs.
+type swappedTransport struct{ inner http.RoundTripper }
+
+func (s swappedTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	return s.inner.RoundTrip(r)
+}
+
+// TestNewClient_DefaultTransportReplaced checks that a client still works when http.DefaultTransport was replaced by another type.
+func TestNewClient_DefaultTransportReplaced(t *testing.T) {
+	orig := http.DefaultTransport
+	http.DefaultTransport = swappedTransport{inner: orig}
+	t.Cleanup(func() { http.DefaultTransport = orig })
+
+	f := newFake(t)
+	c := f.client(t)
+	_, err := c.Get(apiPath)
+	require.NoError(t, err)
+	assert.Equal(t, "GET", f.last().Method)
+}
+
+// TestNewClient_WithoutCredentials refuses a client with no username, no password and no token.
 func TestNewClient_WithoutCredentials(t *testing.T) {
 	_, err := NewClient("https://h", "", "")
 	assert.Error(t, err)
@@ -33,6 +56,7 @@ func TestNewClient_WithoutCredentials(t *testing.T) {
 	assert.NoError(t, err, "a token replaces the username and password")
 }
 
+// TestClientOptions applies every option to the client.
 func TestClientOptions(t *testing.T) {
 	c, err := NewClient("https://h", "u", "p",
 		MaxRetries(7), BackoffMinDelay(1), BackoffMaxDelay(9), BackoffDelayFactor(1.5),
@@ -48,6 +72,7 @@ func TestClientOptions(t *testing.T) {
 	assert.Equal(t, "https://x/app-dashboard", c.JWTService)
 }
 
+// TestClientInsecure_DefaultAndSwitch accepts a self-signed certificate by default and checks it when Insecure is off.
 func TestClientInsecure_DefaultAndSwitch(t *testing.T) {
 	f := newFake(t)
 
@@ -81,6 +106,7 @@ func userAgents(f *fakeCW, prefix string) []string {
 	return out
 }
 
+// TestClientUserAgent_Login sends the configured user agent on the login calls.
 func TestClientUserAgent_Login(t *testing.T) {
 	f := newFake(t)
 	c := f.client(t, UserAgent("CrossworkClient/9.9"))
@@ -93,6 +119,7 @@ func TestClientUserAgent_Login(t *testing.T) {
 	}
 }
 
+// TestClientUserAgent_API sends the configured user agent on API calls.
 func TestClientUserAgent_API(t *testing.T) {
 	f := newFake(t)
 	c := f.client(t, UserAgent("CrossworkClient/9.9"))
@@ -101,6 +128,7 @@ func TestClientUserAgent_API(t *testing.T) {
 	assert.Equal(t, []string{"CrossworkClient/9.9"}, userAgents(f, apiPath))
 }
 
+// TestClientJWTService_DefaultIsAccepted gets a token with the default JWT service.
 func TestClientJWTService_DefaultIsAccepted(t *testing.T) {
 	f := newFake(t)
 	c := f.client(t) // the default <url>/app-dashboard is accepted
@@ -108,6 +136,7 @@ func TestClientJWTService_DefaultIsAccepted(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// TestClientJWTService_BadServiceIsRejected returns the error of Crosswork for a JWT service without the dashboard path.
 func TestClientJWTService_BadServiceIsRejected(t *testing.T) {
 	f := newFake(t)
 	bad := f.client(t, JWTService("https://x.example.com/"))
@@ -116,6 +145,7 @@ func TestClientJWTService_BadServiceIsRejected(t *testing.T) {
 	assert.Equal(t, 500, StatusCode(err), "the server rejects a service without the /app-dashboard path")
 }
 
+// TestClientBackoff stops retrying when the attempts reach the maximum.
 func TestClientBackoff(t *testing.T) {
 	c, _ := NewClient("https://h", "u", "p", MaxRetries(2), BackoffMinDelay(0), BackoffMaxDelay(0))
 	assert.True(t, c.Backoff(0))
@@ -123,6 +153,7 @@ func TestClientBackoff(t *testing.T) {
 	assert.False(t, c.Backoff(2), "attempts >= MaxRetries stops retrying")
 }
 
+// TestClientBackoff_DelayBounds keeps the backoff delay between the minimum and the maximum.
 func TestClientBackoff_DelayBounds(t *testing.T) {
 	c, _ := NewClient("https://h", "u", "p", BackoffMinDelay(2), BackoffMaxDelay(10), BackoffDelayFactor(3))
 	for attempts := 0; attempts < 5; attempts++ {
@@ -132,6 +163,7 @@ func TestClientBackoff_DelayBounds(t *testing.T) {
 	}
 }
 
+// TestClientWithContext_SharesSession shares the session between a client and its copy with another context.
 func TestClientWithContext_SharesSession(t *testing.T) {
 	f := newFake(t)
 	c := f.client(t)
