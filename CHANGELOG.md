@@ -1,4 +1,4 @@
-## 0.1.3 (unreleased)
+## 0.1.3
 
 - Write to the remote authentication servers and the SSO service providers under a lock of their own
 - Share one wait for the login to recover between those writes
