@@ -312,7 +312,7 @@ func (client *Client) formErrorMethod(method, path string, status int, body stri
 // The restart of the authentication service.
 //
 // A change to the remote authentication servers or the SSO service providers makes Crosswork restart its
-// authentication service. Measured on a lab, the restart takes about 95 seconds after the first of a group of
+// authentication service. Measured on a cluster, the restart takes about 95 seconds after the first of a group of
 // writes: for the first 40 seconds every ticket and JWT request answers HTTP 500 with the message
 // authRestartMessage, then for about 55 seconds a request is held without an answer, and then logins work again.
 // A token that was issued before the change keeps working, so only the login calls are affected. A later write
@@ -461,7 +461,7 @@ func (client *Client) sendForm(ctx context.Context, path string, form url.Values
 type loginWait struct{ settle, interval, timeout time.Duration }
 
 // authChangeWait is how the wait after a write that restarts the authentication service runs (see awaitAuthChange
-// and WaitForLogin). Crosswork says a change can take three to five minutes to apply (the restart measured on a lab
+// and WaitForLogin). Crosswork says a change can take three to five minutes to apply (the restart measured on a cluster
 // takes about a hundred seconds), so the wait allows five minutes. The window opens a few seconds after the write, so
 // the wait starts with a pause.
 var authChangeWait = loginWait{settle: 15 * time.Second, interval: 10 * time.Second, timeout: 300 * time.Second}
