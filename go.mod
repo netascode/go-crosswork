@@ -5,7 +5,7 @@ go 1.24
 require (
 	github.com/stretchr/testify v1.11.1
 	github.com/tidwall/gjson v1.20.7
-	github.com/tidwall/sjson v1.2.5
+	github.com/tidwall/sjson v1.2.11
 )
 
 require (
