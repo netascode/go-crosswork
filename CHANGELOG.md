@@ -1,3 +1,7 @@
+## 0.1.4
+
+- Update `github.com/tidwall/gjson` to 1.20.7, `github.com/tidwall/sjson` to 1.2.11 and `github.com/stretchr/testify` to 1.12.1
+
 ## 0.1.3
 
 - Write to the remote authentication servers and the SSO service providers under a lock of their own
